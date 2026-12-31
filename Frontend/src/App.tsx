@@ -1,3 +1,5 @@
+import Organizer from './pages/Organizer';
+import Schedule from './pages/Schedule';
 import Applications from './pages/Applications';
 import Resumes from './pages/Resumes';
 import Library from './pages/Library';
@@ -45,6 +47,8 @@ const AppContent: React.FC = () => {
   
           <Route path="/" element={<Layout />}>
             <Route index element={<JobBoard />} />
+            <Route path="/organizer" element={<ProtectedRoute><Organizer /></ProtectedRoute>} />
+            <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
             <Route path="/applications" element={<ProtectedRoute><Applications /></ProtectedRoute>} />
             <Route path="/resumes" element={<ProtectedRoute><Resumes /></ProtectedRoute>} />
             <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
