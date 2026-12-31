@@ -5,6 +5,9 @@ const { createWorker, targetQuery } = require('../tracker/worker');
 const db = open();
 const worker = createWorker(db);
 const router = express.Router();
+const controls = require('../tracker/controls')(db);
+router.audit = controls.audit;
+router.use(controls.audit);
 const admin = [authenticate, authorize('ADMIN')];
 const { feed, jobById } = require('../tracker/discovery');
 const { addBoard } = require('../tracker/adapters');
@@ -26,9 +29,12 @@ router.get('/events', authenticate, (req, res) =>
       .all(),
   ),
 );
+router.patch('/platforms/:code', ...admin, (req,res)=>res.sendStatus(controls.update(req.params.code,req.body)));
 router.get('/operations', ...admin, (req, res) =>
   res.json({
     enabled: worker.enabled(),
+    settings: db.prepare('SELECT * FROM collection_settings ORDER BY code').all(),
+    audit: db.prepare('SELECT * FROM admin_audit ORDER BY id DESC LIMIT 50').all(),
     targets: db.prepare(targetQuery + ' ORDER BY c.name').all(),
     runs: db
       .prepare(

@@ -4,12 +4,13 @@ const { completeRun, recordPage, expireJobs, transaction } = require('./store');
 const { registry } = require('./adapters');
 class Blocked extends Error {}
 const targetQuery =
-  'SELECT t.*,p.code,p.min_delay_seconds,p.blocked_until,c.name company_name FROM search_targets t JOIN platforms p ON p.id=t.platform_id JOIN companies c ON c.id=t.company_id AND p.code IN (\'workday\',\'greenhouse\',\'lever\')';
+  'SELECT t.*,settings.minutes interval_minutes,p.code,p.min_delay_seconds,p.blocked_until,c.name company_name FROM search_targets t JOIN platforms p ON p.id=t.platform_id JOIN collection_settings settings ON settings.code=p.code JOIN companies c ON c.id=t.company_id AND p.code IN (\'workday\',\'greenhouse\',\'lever\')';
 function createWorker(db, { fetchPage = fetch, wait = sleep, collectionEnabled = process.env.SCRAPING_ENABLED === 'true' } = {}) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS workday_leases(target_id INTEGER PRIMARY KEY,owner TEXT,expires INTEGER); CREATE TABLE IF NOT EXISTS workday_cooldowns(target_id INTEGER PRIMARY KEY,until_ms INTEGER)',
   );
-  const enabled = (code) => collectionEnabled && (code !== 'workday' || process.env.WORKDAY_COLLECTION_ENABLED !== 'false');
+  const setting = db.prepare("SELECT enabled FROM collection_settings WHERE code=?");
+  const enabled = (code) => collectionEnabled && (!code || !!setting.get(code)?.enabled) && (code !== 'workday' || process.env.WORKDAY_COLLECTION_ENABLED !== 'false');
   function start(id) {
     const t = db.prepare(targetQuery + ' WHERE t.id=? AND t.is_active=1').get(id);
     if (!t || !enabled(t.code) || db.prepare('SELECT 1 FROM workday_cooldowns WHERE target_id=? AND until_ms>?').get(id,Date.now()))
@@ -43,6 +44,8 @@ function createWorker(db, { fetchPage = fetch, wait = sleep, collectionEnabled =
           .run(Date.now() + 180000, id, owner);
         if (!lease.changes) throw Error('Collection lease expired');
         await wait((t.min_delay_seconds + Math.random()) * 1000 * 2 ** attempt);
+        if (!enabled(t.code) || !db.prepare('SELECT 1 FROM search_targets WHERE id=? AND is_active=1').get(id))
+          throw Error('Collection paused');
         const response = await fetchPage(endpoint(source, offset), {
           method: payload ? 'POST' : 'GET',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -60,7 +63,7 @@ function createWorker(db, { fetchPage = fetch, wait = sleep, collectionEnabled =
     async function collect() {
       const seenIds = new Set();
       let total;
-      for (let page = 0; page < 1000; page++) {
+      for (let page = 0; page < t.max_pages; page++) {
         const offset = page * (limit || 0);
         const data = await request(offset);
         const parsed = parsePage(source, data);
@@ -106,7 +109,7 @@ function createWorker(db, { fetchPage = fetch, wait = sleep, collectionEnabled =
     const due = db
       .prepare(
         targetQuery +
-          " WHERE is_active=1 AND blocked_until<=? AND (last_run_at IS NULL OR datetime(last_run_at,'+'||scrape_interval_minutes||' minutes')<=CURRENT_TIMESTAMP) ORDER BY last_run_at,t.id",
+          " WHERE is_active=1 AND blocked_until<=? AND (last_run_at IS NULL OR datetime(last_run_at,'+'||settings.minutes||' minutes')<=CURRENT_TIMESTAMP) ORDER BY last_run_at,t.id",
       )
       .all(Date.now());
     for (const t of due) {

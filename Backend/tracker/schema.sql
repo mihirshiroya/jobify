@@ -20,3 +20,14 @@ CREATE VIEW v_pending_events AS SELECT e.*,j.title,j.url,j.company_name FROM job
 INSERT OR IGNORE INTO platforms(code,name) VALUES('workday','Workday'),('greenhouse','Greenhouse'),('lever','Lever');
 UPDATE search_targets SET is_active=0 WHERE platform_id IN (SELECT id FROM platforms WHERE code='linkedin');
 COMMIT;
+
+CREATE TABLE IF NOT EXISTS collection_settings (
+  code TEXT PRIMARY KEY REFERENCES platforms(code),
+  enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+  minutes INTEGER NOT NULL DEFAULT 360 CHECK(minutes BETWEEN 15 AND 10080)
+);
+INSERT OR IGNORE INTO collection_settings(code) VALUES('workday'),('lever'),('greenhouse');
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id INTEGER PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL,
+  status INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -80,8 +80,9 @@ app.get('/health', (req, res) => {
 
 // API routes
 app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/tracker', require('./routes/tracker'));
+const tracker = require('./routes/tracker');
+app.use('/api/users', tracker.audit, userRoutes);
+app.use('/api/tracker', tracker);
 const { authenticate } = require('./middleware/auth');
 app.use('/api/library', authenticate, require('./library'));
 app.use('/api/resumes', authenticate, require('./resumes'));

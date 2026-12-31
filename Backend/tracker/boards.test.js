@@ -82,3 +82,23 @@ test('Lever paginates full pages and retries server errors without duplicating j
   assert.equal(feed(db, { page: 5 }).jobs.length, 1);
   assert.equal(feed(db, {}).total, 101);
 });
+
+test('collection settings gate scheduled and manual work; audit omits request content', () => {
+  const db = open(':memory:');
+  const {update,audit}=require('./controls')(db);
+  const worker=createWorker(db,{collectionEnabled:true});
+  assert.equal(update('unknown',{}),404);
+  assert.equal(update('workday',{enabled:false,minutes:1}),400);
+  assert.equal(update('workday',{enabled:false,minutes:60}),204);
+  assert.throws(()=>worker.start(1),/paused/);
+  worker.tick();
+  assert.equal(db.prepare('SELECT count(*) n FROM scrape_runs').get().n,0);
+  const res=new (require('node:events').EventEmitter)();
+  res.statusCode=204;
+  audit({method:'PATCH',user:{id:'staff',role:'ADMIN'},route:{path:'/platforms/:code'},params:{code:'workday'},body:{secret:'private'}},res,()=>{});
+  res.emit('finish');
+  const log=db.prepare('SELECT * FROM admin_audit').get();
+  assert.match(log.action,/workday/);
+  assert.doesNotMatch(JSON.stringify(log),/private/);
+  db.close();
+});
