@@ -70,8 +70,8 @@ const UserDetail: React.FC = () => {
       await dispatch(updateUser({ userId: id, data: formData })).unwrap();
       toast.success('User updated successfully');
       setIsEditing(false);
-    } catch (error: any) {
-      toast.error(error || 'Failed to update user');
+    } catch (error) {
+      toast.error(typeof error === 'string' && error ? error : 'Failed to update user');
     }
   };
 
@@ -82,8 +82,8 @@ const UserDetail: React.FC = () => {
       try {
         await dispatch(updateUserRole({ userId: id, role: newRole })).unwrap();
         toast.success('User role updated successfully');
-      } catch (error: any) {
-        toast.error(error || 'Failed to update user role');
+      } catch (error) {
+        toast.error(typeof error === 'string' && error ? error : 'Failed to update user role');
       }
     }
   };
@@ -95,8 +95,8 @@ const UserDetail: React.FC = () => {
       try {
         await dispatch(deactivateUser(id)).unwrap();
         toast.success('User deactivated successfully');
-      } catch (error: any) {
-        toast.error(error || 'Failed to deactivate user');
+      } catch (error) {
+        toast.error(typeof error === 'string' && error ? error : 'Failed to deactivate user');
       }
     }
   };
@@ -107,8 +107,8 @@ const UserDetail: React.FC = () => {
     try {
       await dispatch(activateUser(id)).unwrap();
       toast.success('User activated successfully');
-    } catch (error: any) {
-      toast.error(error || 'Failed to activate user');
+    } catch (error) {
+      toast.error(typeof error === 'string' && error ? error : 'Failed to activate user');
     }
   };
 
@@ -120,8 +120,8 @@ const UserDetail: React.FC = () => {
         await dispatch(deleteUser(id)).unwrap();
         toast.success('User deleted successfully');
         navigate('/admin/users');
-      } catch (error: any) {
-        toast.error(error || 'Failed to delete user');
+      } catch (error) {
+        toast.error(typeof error === 'string' && error ? error : 'Failed to delete user');
       }
     }
   };

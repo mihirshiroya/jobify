@@ -27,7 +27,7 @@ export default function AuthSuccess() {
       } catch (err) {
         console.error("OAuth success page error:", err);
         const channel = new BroadcastChannel("oauth_channel");
-        channel.postMessage({ type: "OAUTH_ERROR", error: err instanceof Error ? err.message : 'Sign-in failed' } as any);
+        channel.postMessage({ type: "OAUTH_ERROR", error: err instanceof Error ? err.message : 'Sign-in failed' });
         channel.close();
           window.close();
       }

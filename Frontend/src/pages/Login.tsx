@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Formik, Form, Field } from 'formik';
+import { Formik, Form, Field, type FieldProps } from 'formik';
 import * as Yup from 'yup';
 import { toast } from 'react-toastify';
 import { Button } from '../components/Ui/Button';
@@ -20,7 +20,7 @@ const Login: React.FC = () => {
   const location = useLocation();
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const from = (location.state as any)?.from?.pathname || '/dashboard';
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/dashboard';
 
   const handleSubmit = async (values: { email: string; password: string }) => {
     try {
@@ -31,7 +31,7 @@ const Login: React.FC = () => {
       } else {
         toast.error(result.payload as string);
       }
-    } catch (error) {
+    } catch {
       toast.error('Login failed');
     }
   };
@@ -113,7 +113,7 @@ const Login: React.FC = () => {
             {({ errors, touched, isSubmitting }) => (
               <Form className="space-y-6">
                 <Field name="email">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="email"
@@ -125,7 +125,7 @@ const Login: React.FC = () => {
                 </Field>
 
                 <Field name="password">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="password"

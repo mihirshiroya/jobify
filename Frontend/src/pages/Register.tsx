@@ -1,7 +1,7 @@
 
 import React,{useState} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Formik, Form, Field } from 'formik';
+import { Formik, Form, Field, type FieldProps } from 'formik';
 import * as Yup from 'yup';
 import { toast } from 'react-toastify';
 import { Button } from '../components/Ui/Button';
@@ -45,15 +45,15 @@ const Register: React.FC = () => {
 
   const handleSubmit = async (values: RegisterFormValues) => {
     try {
-      const { confirmPassword, ...registerData } = values;
-      const result = await dispatch(registerUser(registerData));
+      const { firstName, lastName, email, password } = values;
+      const result = await dispatch(registerUser({ firstName, lastName, email, password }));
       if (registerUser.fulfilled.match(result)) {
         toast.success('Registration successful! Please check your email for verification.');
         navigate('/dashboard');
       } else {
         toast.error(result.payload as string);
       }
-    } catch (error) {
+    } catch {
       toast.error('Registration failed');
     }
   };
@@ -137,7 +137,7 @@ const Register: React.FC = () => {
               <Form className="space-y-6">
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                   <Field name="firstName">
-                    {({ field }: any) => (
+                    {({ field }: FieldProps<string>) => (
                       <Input
                         {...field}
                         type="text"
@@ -149,7 +149,7 @@ const Register: React.FC = () => {
                   </Field>
 
                   <Field name="lastName">
-                    {({ field }: any) => (
+                    {({ field }: FieldProps<string>) => (
                       <Input
                         {...field}
                         type="text"
@@ -162,7 +162,7 @@ const Register: React.FC = () => {
                 </div>
 
                 <Field name="email">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="email"
@@ -174,7 +174,7 @@ const Register: React.FC = () => {
                 </Field>
 
                 <Field name="password">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="password"
@@ -187,7 +187,7 @@ const Register: React.FC = () => {
                 </Field>
 
                 <Field name="confirmPassword">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="password"

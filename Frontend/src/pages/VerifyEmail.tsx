@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Button } from "../components/Ui/Button";
-import { useDispatch, useSelector } from "react-redux";
+import { useAppDispatch, useAppSelector } from "../hooks/redux";
 import { setCredentials } from "../store/slices/authSlice";
 import axios from "axios";
 
@@ -12,9 +12,9 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 const VerifyEmail: React.FC = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
-  const user = useSelector((state: any) => state.auth.user);
+  const user = useAppSelector((state) => state.auth.user);
 
   const [verifyState, setVerifyState] = useState<{
     isPending: boolean;
@@ -46,11 +46,11 @@ const VerifyEmail: React.FC = () => {
         console.log("credentials",res.data.data)
         setVerifyState({ isPending: false, isError: false, isSuccess: true });
         toast.success("Email verified successfully!");
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
         setVerifyState({ isPending: false, isError: true, isSuccess: false });
         toast.error(
-          err.response?.data?.message ||
+          (axios.isAxiosError<{ message?: string }>(err) && err.response?.data?.message) ||
             "Verification failed. Please try again."
         );
       }
@@ -69,10 +69,10 @@ const VerifyEmail: React.FC = () => {
       );
 
       toast.success(res.data.message || "Verification email sent!");
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       toast.error(
-        err.response?.data?.message ||
+        (axios.isAxiosError<{ message?: string }>(err) && err.response?.data?.message) ||
           "Failed to resend verification email. Try again."
       );
     } finally {

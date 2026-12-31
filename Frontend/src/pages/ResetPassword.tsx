@@ -1,7 +1,7 @@
 
 import React, { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Formik, Form, Field } from 'formik';
+import { Formik, Form, Field, type FieldProps } from 'formik';
 import * as Yup from 'yup';
 import { toast } from 'react-toastify';
 import { Button } from '../components/Ui/Button';
@@ -70,7 +70,7 @@ const ResetPassword: React.FC = () => {
             {({ errors, touched, isSubmitting }) => (
               <Form className="space-y-6">
                 <Field name="password">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="password"
@@ -83,7 +83,7 @@ const ResetPassword: React.FC = () => {
                 </Field>
 
                 <Field name="confirmPassword">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="password"

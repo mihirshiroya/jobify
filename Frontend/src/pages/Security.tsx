@@ -1,5 +1,5 @@
 import React from 'react';
-import { Formik, Form, Field } from 'formik';
+import { Formik, Form, Field, type FieldProps, type FormikHelpers } from 'formik';
 import * as Yup from 'yup';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/Ui/Button';
@@ -16,10 +16,12 @@ const changePasswordSchema = Yup.object().shape({
     .required('Confirm password is required'),
 });
 
+type PasswordForm = Yup.InferType<typeof changePasswordSchema>;
+
 const Security: React.FC = () => {
   const { user, changePassword, logout, activeSessions, revokeSession } = useAuth();
 
-  const handleChangePassword = async (values: any, { resetForm }: any) => {
+  const handleChangePassword = async (values: PasswordForm, { resetForm }: FormikHelpers<PasswordForm>) => {
     changePassword.mutate(values, {
       onSuccess: () => {
         resetForm();
@@ -77,7 +79,7 @@ const Security: React.FC = () => {
               {({ errors, touched, isSubmitting }) => (
                 <Form className="space-y-6">
                   <Field name="currentPassword">
-                    {({ field }: any) => (
+                    {({ field }: FieldProps<string>) => (
                       <Input
                         {...field}
                         type="password"
@@ -89,7 +91,7 @@ const Security: React.FC = () => {
                   </Field>
 
                   <Field name="newPassword">
-                    {({ field }: any) => (
+                    {({ field }: FieldProps<string>) => (
                       <Input
                         {...field}
                         type="password"
@@ -102,7 +104,7 @@ const Security: React.FC = () => {
                   </Field>
 
                   <Field name="confirmPassword">
-                    {({ field }: any) => (
+                    {({ field }: FieldProps<string>) => (
                       <Input
                         {...field}
                         type="password"

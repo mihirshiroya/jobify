@@ -35,7 +35,7 @@ const UsersManagement: React.FC = () => {
     dispatch(setFilters({ search: searchTerm, page: 1 }));
   };
 
-  const handleFilterChange = (key: string, value: any) => {
+  const handleFilterChange = (key: 'role' | 'provider' | 'verified', value: string | boolean | undefined) => {
     dispatch(setFilters({ [key]: value, page: 1 }));
   };
 
@@ -54,8 +54,8 @@ const UsersManagement: React.FC = () => {
         await dispatch(deactivateUser(userId)).unwrap();
         toast.success('User deactivated successfully');
         dispatch(getAllUsers(filters));
-      } catch (error: any) {
-        toast.error(error || 'Failed to deactivate user');
+      } catch (error) {
+        toast.error(typeof error === 'string' && error ? error : 'Failed to deactivate user');
       }
     }
   };
@@ -65,8 +65,8 @@ const UsersManagement: React.FC = () => {
       await dispatch(activateUser(userId)).unwrap();
       toast.success('User activated successfully');
       dispatch(getAllUsers(filters));
-    } catch (error: any) {
-      toast.error(error || 'Failed to activate user');
+    } catch (error) {
+      toast.error(typeof error === 'string' && error ? error : 'Failed to activate user');
     }
   };
 
@@ -76,8 +76,8 @@ const UsersManagement: React.FC = () => {
         await dispatch(deleteUser(userId)).unwrap();
         toast.success('User deleted successfully');
         dispatch(getAllUsers(filters));
-      } catch (error: any) {
-        toast.error(error || 'Failed to delete user');
+      } catch (error) {
+        toast.error(typeof error === 'string' && error ? error : 'Failed to delete user');
       }
     }
   };

@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Formik, Form, Field } from 'formik';
+import { Formik, Form, Field, type FieldProps } from 'formik';
 import * as Yup from 'yup';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/Ui/Button';
@@ -27,7 +27,7 @@ const Profile: React.FC = () => {
   const { user, updateProfile, googleAuthStatus, linkGoogle, unlinkGoogle } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
 
-  const handleUpdateProfile = async (values: any) => {
+  const handleUpdateProfile = async (values: Yup.InferType<typeof profileSchema>) => {
     updateProfile.mutate(values, {
       onSuccess: () => {
         setIsEditing(false);
@@ -110,7 +110,7 @@ const Profile: React.FC = () => {
                 <Form className="space-y-6">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field name="firstName">
-                      {({ field }: any) => (
+                      {({ field }: FieldProps<string>) => (
                         <Input
                           {...field}
                           label="First Name"
@@ -120,7 +120,7 @@ const Profile: React.FC = () => {
                     </Field>
 
                     <Field name="lastName">
-                      {({ field }: any) => (
+                      {({ field }: FieldProps<string>) => (
                         <Input
                           {...field}
                           label="Last Name"
@@ -131,7 +131,7 @@ const Profile: React.FC = () => {
                   </div>
 
                   <Field name="email">
-                    {({ field }: any) => (
+                    {({ field }: FieldProps<string>) => (
                       <Input
                         {...field}
                         label="Email Address"

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Formik, Form, Field } from 'formik';
+import { Formik, Form, Field, type FieldProps } from 'formik';
 import * as Yup from 'yup';
 import { Button } from '../components/Ui/Button';
 import { Input } from '../components/Ui/Input';
@@ -43,7 +43,7 @@ const ForgotPassword: React.FC = () => {
             {({ errors, touched, isSubmitting }) => (
               <Form className="space-y-6">
                 <Field name="email">
-                  {({ field }: any) => (
+                  {({ field }: FieldProps<string>) => (
                     <Input
                       {...field}
                       type="email"
