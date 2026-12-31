@@ -15,6 +15,7 @@ import api from '../api/config';
 import { useAuth } from '../hooks/useAuth';
 import RefreshJobs from '../components/RefreshJobs';
 import './board.css';
+import { rankResumes, type Candidate } from './resumeMatch';
 
 type Job = {
   id: number;
@@ -83,8 +84,14 @@ export default function JobBoard() {
     queryFn: async () =>
       (await api.get<{ url: string; status: string }[]>('/applications')).data,
   });
+  const resumes = useQuery({
+    queryKey: ['resumes', user?.id],
+    enabled: isAuthenticated,
+    queryFn: async () => (await api.get<Candidate[]>('/resumes')).data,
+  });
+  const [comparisons, compare] = useState<Record<number, string>>({});
   const save = useMutation({
-    mutationFn: async (job: Job) =>
+    mutationFn: async ({ job, resumeVersionId }: { job: Job; resumeVersionId?: string }) =>
       api.post('/applications', {
         company: job.company_name,
         title: job.title,
@@ -93,6 +100,7 @@ export default function JobBoard() {
         description: jobDetails(job).description.slice(0, 200000),
         location: job.location_raw || '',
         status: 'Saved',
+        resumeVersionId,
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: applicationsKey }),
   });
@@ -285,6 +293,10 @@ export default function JobBoard() {
                   data.jobs.map((j) => {
                     const { description, skills } = jobDetails(j);
                     const existing = tracked.data?.find((x) => x.url === j.url);
+                    const matches = isAuthenticated && resumes.data?.length
+                      ? rankResumes(j.title, description, skills, resumes.data) : [];
+                    const best = matches[0];
+                    const match = matches.find(m => m.candidate.versionId === comparisons[j.id]) || best;
                     const salary = [j.salary_min, j.salary_max]
                       .filter((n) => n != null)
                       .join(' – ');
@@ -334,7 +346,7 @@ export default function JobBoard() {
                               <button
                                 type="button"
                                 disabled={save.isPending}
-                                onClick={() => save.mutate(j)}
+                                onClick={() => save.mutate({ job: j })}
                               >
                                 + Save job
                               </button>
@@ -350,6 +362,47 @@ export default function JobBoard() {
                                 </a>
                               )}
                           </div>
+                          {isAuthenticated && resumes.data && (
+                            <details>
+                              <summary>
+                                {best?.matched.length
+                                  ? best.score + '% keyword coverage · ' + best.candidate.title
+                                  : 'Compare resumes'}
+                              </summary>
+                              {match ? (
+                                <div className="mt-2 grid gap-2 rounded bg-primary-50 p-4">
+                                  <label>Compare active versions
+                                    <select
+                                      className="mt-1 block w-full rounded border border-primary-200 bg-white p-2"
+                                      value={match.candidate.versionId}
+                                      onChange={e => compare({ ...comparisons, [j.id]: e.target.value })}
+                                    >
+                                      {matches.map(({ candidate, score }) => (
+                                        <option key={candidate.versionId} value={candidate.versionId}>
+                                          {candidate.title} · v{candidate.version} · {score}%
+                                          {candidate === best.candidate && score > 0 && ' · Recommended'}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <span>Matched · {match.matched.join(', ') || 'None'}</span>
+                                  <span>Missing · {match.missing.join(', ') || 'None'}</span>
+                                  <span className="text-xs">Estimated share of detected job keywords in your skills. This does not predict hiring outcomes or distinguish required skills from preferences.</span>
+                                  {!existing && (
+                                    <button className="justify-self-start font-semibold underline"
+                                      disabled={save.isPending || !tracked.isSuccess}
+                                      onClick={() => save.mutate({ job: j, resumeVersionId: match.candidate.versionId })}>
+                                      Save job with this version
+                                    </button>
+                                  )}
+                                </div>
+                              ) : resumes.data.some(item => item.active) ? (
+                                <span>No recognized job keywords for comparison.</span>
+                              ) : (
+                                <Link className="underline" to="/resumes">Add an active resume to compare skills</Link>
+                              )}
+                            </details>
+                          )}
                           {(description || skills.length > 0) && (
                             <details>
                               <summary>Job details</summary>
