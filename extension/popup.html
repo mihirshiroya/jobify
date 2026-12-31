@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Jobify</title>
+<style>
+body{width:360px;margin:0;padding:16px;font:14px/1.45 system-ui;color:#162e39;background:#f4f7fa}
+header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;font-size:19px}
+section{background:white;padding:14px;border-radius:12px;margin-top:10px;border:1px solid #dce4eb}
+a{color:#146664;font-size:13px}
+button,input,select{font:inherit;padding:7px;border:1px solid #bcced6;border-radius:7px;background:white;color:inherit}
+input:not([type=checkbox]),select{width:100%;box-sizing:border-box;margin:4px 0 8px}
+button{cursor:pointer;margin-top:5px}
+button:hover{border-color:#146664}
+button.primary{background:#146664;color:white}
+label{display:block;margin:5px 0;overflow-wrap:anywhere}
+h2{font-size:15px;margin:0 0 6px}
+#message{position:sticky;top:0;background:#e0f2ed;padding:10px;z-index:1;border-radius:8px}
+</style>
+<header><strong>Jobify</strong><a href="http://localhost:3000/" target="_blank" rel="noopener">Open Jobify ↗</a></header>
+<p id="message" role="status">Sign in to Jobify in another tab, then connect to reuse your details here.</p>
+<button id="connect" class="primary">Connect to localhost</button>
+<button id="disconnect" hidden>Disconnect</button>
+<main hidden>
+<nav>
+<a href="http://localhost:3000/library" target="_blank" rel="noopener">Library</a>
+<a href="http://localhost:3000/resumes" target="_blank" rel="noopener">Resumes</a>
+<a href="http://localhost:3000/applications" target="_blank" rel="noopener">Applications</a>
+</nav>
+<section>
+<h2>Copy assistant</h2>
+<button id="profile">Copy name and email</button>
+<label>Skill group<select id="skills"><option value="">All skills</option></select></label>
+<div class="row"><button id="comma">Copy list</button><button id="bullets">Copy bullets</button></div>
+<label>Answer<select id="answers"></select></label>
+<button id="copy">Copy selected answer</button>
+</section>
+<section id="tracking" hidden>
+<h2 id="platform">Track job</h2>
+<label>Role<input id="title"></label>
+<label>Company<input id="company"></label>
+<label>Job link<input id="url" type="url"></label>
+<label>Resume version<select id="resume"><option value="">Choose version</option></select></label>
+<p id="recommendation"></p>
+<button id="attach" hidden>Attach selected resume</button>
+<div class="row"><button id="save">Save job</button><button id="apply" class="primary">Record submission</button></div>
+</section>
+<section id="review" hidden>
+<h2>Review before sharing</h2>
+<p>Checked values become visible to the website. Jobify never submits the form.</p>
+<div id="fields"></div>
+<button class="primary" id="fill">Fill selected fields</button>
+</section>
+</main>
+<script type="module" src="popup.mjs"></script>
+</html>

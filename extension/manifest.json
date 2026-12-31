@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Jobify • Application assistant",
+  "version": "1.0.0",
+  "description": "Review and fill career forms, copy saved answers and record applications with your approval.",
+  "permissions": ["activeTab", "scripting"],
+  "optional_host_permissions": ["http://localhost/*"],
+  "action": { "default_popup": "popup.html" },
+  "minimum_chrome_version": "106"
+}
