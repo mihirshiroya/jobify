@@ -82,6 +82,8 @@ app.get('/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tracker', require('./routes/tracker'));
+const { authenticate } = require('./middleware/auth');
+app.use('/api/library', authenticate, require('./library'));
 
 // Welcome route
 app.get('/', (req, res) => {
