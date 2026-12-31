@@ -84,6 +84,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/tracker', require('./routes/tracker'));
 const { authenticate } = require('./middleware/auth');
 app.use('/api/library', authenticate, require('./library'));
+app.use('/api/resumes', authenticate, require('./resumes'));
+app.use('/api/applications', authenticate, require('./applications'));
 
 // Welcome route
 app.get('/', (req, res) => {
