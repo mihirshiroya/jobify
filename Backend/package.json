@@ -8,7 +8,7 @@
     "dev": "nodemon index.js",
     "migrate": "npx prisma migrate dev",
     "generate": "npx prisma generate",
-    "test": "node --test tracker/*.test.js applications/*.test.js library/*.test.js resumes/*.test.js"
+    "test": "node --test tracker/*.test.js applications/*.test.js library/*.test.js resumes/*.test.js schedule/*.test.js organizer/*.test.js"
   },
   "keywords": [],
   "author": "",

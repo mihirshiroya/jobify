@@ -128,4 +128,5 @@ router.post('/',save);
 router.put('/:id',save);
 router.post('/:id/status',save);
 router.post('/:id/events',save);
+router.db = db;
 module.exports = router;
