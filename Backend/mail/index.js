@@ -128,4 +128,8 @@ router.delete('/:provider', (req, res) => {
     if (flow.provider === provider && flow.owner === req.user.id) pending.delete(id);
   res.sendStatus(204);
 });
+router.dropConnections = owner => {
+  for (const provider of Object.keys(providers)) sessions.delete(key(owner, provider));
+  for (const [id, flow] of pending) if (flow.owner === owner) pending.delete(id);
+};
 module.exports = router;

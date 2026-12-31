@@ -1,3 +1,4 @@
+import AccountData from './pages/AccountData';
 import Analytics from './pages/Analytics';
 import Assistant from './pages/Assistant';
 import Mail from './pages/Mail';
@@ -50,6 +51,7 @@ const AppContent: React.FC = () => {
   
           <Route path="/" element={<Layout />}>
             <Route index element={<JobBoard />} />
+            <Route path="/account-data" element={<ProtectedRoute><AccountData /></ProtectedRoute>} />
             <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
             <Route path="/assistant" element={<ProtectedRoute><Assistant /></ProtectedRoute>} />
             <Route path="/mail" element={<ProtectedRoute><Mail /></ProtectedRoute>} />

@@ -25,6 +25,7 @@ export default function Header() {
               <Link to="/analytics">Analytics</Link>
               <Link to="/library">Library</Link>
               <Link to="/profile">Profile</Link>
+              <Link to="/account-data">Account data</Link>
               {user?.role === 'ADMIN' && (
                 <>
                   <Link to="/operations">Collection</Link>

@@ -90,6 +90,7 @@ app.use('/api/schedule', authenticate, require('./schedule'));
 app.use('/api/organizer', authenticate, require('./organizer'));
 app.use('/api/mail', authenticate, require('./mail'));
 app.use('/api/assistant', authenticate, require('./assistant'));
+app.use('/api/account', authenticate, require('./account'));
 
 // Welcome route
 app.get('/', (req, res) => {

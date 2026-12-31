@@ -146,4 +146,5 @@ router.post('/skills/import', (req, res) => {
     throw error;
   }
 });
+router.db = db;
 module.exports = router;
