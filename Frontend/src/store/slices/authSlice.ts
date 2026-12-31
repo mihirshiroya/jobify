@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../api/config';
 
 import { createSlice, createAsyncThunk,type PayloadAction } from '@reduxjs/toolkit';
 import type { AuthState, LoginRequest, RegisterRequest, GoogleAuthRequest, User } from '../../types';
@@ -16,8 +17,8 @@ export const loginUser = createAsyncThunk(
     try {
       const response = await authApi.login(data);
       return response;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Login failed');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Login failed'));
     }
   }
 );
@@ -28,8 +29,8 @@ export const registerUser = createAsyncThunk(
     try {
       const response = await authApi.register(data);
       return response;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Registration failed');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Registration failed'));
     }
   }
 );
@@ -40,8 +41,8 @@ export const googleAuth = createAsyncThunk(
     try {
       const response = await authApi.googleRegisterLogin(data);
       return response;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Google authentication failed');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Google authentication failed'));
     }
   }
 );
@@ -56,8 +57,8 @@ export const logoutUser = createAsyncThunk(
         await authApi.logout();
       }
       return true;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Logout failed');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Logout failed'));
     }
   }
 );
@@ -70,8 +71,8 @@ export const getProfile = createAsyncThunk(
       const response = await authApi.getProfile();
       if (!response.data?.user) throw new Error('Profile unavailable');
       return response.data.user;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch profile');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to fetch profile'));
     }
   }
 );

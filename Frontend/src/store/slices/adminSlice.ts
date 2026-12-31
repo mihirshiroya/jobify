@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../api/config';
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 import { adminApi } from '../../api/admin';
 import type {
@@ -37,8 +38,8 @@ export const getAllUsers = createAsyncThunk(
     try {
       const response = await adminApi.getAllUsers(filters);
       return response.data.data;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch users');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to fetch users'));
     }
   }
 );
@@ -49,8 +50,8 @@ export const getUserById = createAsyncThunk(
     try {
       const response = await adminApi.getUserById(userId);
       return response.data.data.user;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch user');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to fetch user'));
     }
   }
 );
@@ -61,8 +62,8 @@ export const updateUser = createAsyncThunk(
     try {
       const response = await adminApi.updateUser(userId, data);
       return response.data.user;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to update user');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to update user'));
     }
   }
 );
@@ -73,8 +74,8 @@ export const deleteUser = createAsyncThunk(
     try {
       await adminApi.deleteUser(userId);
       return userId;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to delete user');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to delete user'));
     }
   }
 );
@@ -85,8 +86,8 @@ export const deactivateUser = createAsyncThunk(
     try {
       const response = await adminApi.deactivateUser(userId);
       return response.data.user;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to deactivate user');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to deactivate user'));
     }
   }
 );
@@ -97,8 +98,8 @@ export const activateUser = createAsyncThunk(
     try {
       const response = await adminApi.activateUser(userId);
       return response.data.user;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to activate user');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to activate user'));
     }
   }
 );
@@ -109,8 +110,8 @@ export const updateUserRole = createAsyncThunk(
     try {
       const response = await adminApi.updateUserRole(userId, role);
       return response.data.user;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to update user role');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to update user role'));
     }
   }
 );
@@ -121,8 +122,8 @@ export const getUserStats = createAsyncThunk(
     try {
       const response = await adminApi.getUserStats();
       return response.data;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch stats');
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error, 'Failed to fetch stats'));
     }
   }
 );

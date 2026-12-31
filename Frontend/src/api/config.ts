@@ -7,6 +7,12 @@ import { toast } from "react-toastify";
 import { store } from "../store";
 import { clearAuth } from "../store/slices/authSlice";
 
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError<{ message?: unknown }>(error)) return fallback;
+  const message = error.response?.data?.message;
+  return typeof message === 'string' && message ? message : fallback;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 let isRefreshing = false;
@@ -70,10 +76,10 @@ api.interceptors.response.use(
         } else {
           throw new Error("Refresh token failed");
         }
-      } catch (refreshError: any) {
+      } catch (refreshError) {
         processQueue(refreshError, null);
 
-        if (refreshError.response?.status === 404) {
+        if (axios.isAxiosError(refreshError) && refreshError.response?.status === 404) {
           store.dispatch(clearAuth());
         }
         window.location.href = "/login";

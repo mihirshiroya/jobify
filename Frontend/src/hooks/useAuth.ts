@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../api/config';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
@@ -24,7 +25,7 @@ export const useAuth = () => {
       queryClient.clear();
       toast.success('Logged out successfully');
     },
-    onError: (error: any) => {
+    onError: (error) => {
       toast.error(error.message || 'Logout failed');
     }
   });
@@ -34,31 +35,31 @@ export const useAuth = () => {
     onSuccess: () => {
       toast.success('Password changed successfully');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to change password');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to change password'));
     }
   });
 
   const updateProfile = useMutation({
     mutationFn: (data: UpdateProfileRequest) => authApi.updateProfile(data),
-    onSuccess: (response:any) => {
-      dispatch(updateUser(response.data.user));
+    onSuccess: (response) => {
+      if (response.data?.user) dispatch(updateUser(response.data.user));
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       toast.success(response.message);
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to update profile');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to update profile'));
     }
   });
 
   const verifyEmail = useMutation({
     mutationFn: (data: VerifyEmailRequest) => authApi.verifyEmail(data),
     onSuccess: (response) => {
-      dispatch(updateUser(response.data!.user));
+      if (response.data?.user) dispatch(updateUser(response.data.user));
       toast.success('Email verified successfully');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Email verification failed');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Email verification failed'));
     }
   });
 
@@ -67,8 +68,8 @@ export const useAuth = () => {
     onSuccess: () => {
       toast.success('Verification email sent');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to send verification email');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to send verification email'));
     }
   });
 
@@ -77,8 +78,8 @@ export const useAuth = () => {
     onSuccess: () => {
       toast.success('Password reset link sent to your email');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to send password reset email');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to send password reset email'));
     }
   });
 
@@ -87,8 +88,8 @@ export const useAuth = () => {
     onSuccess: () => {
       toast.success('Password reset successfully');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to reset password');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to reset password'));
     }
   });
 
@@ -101,25 +102,25 @@ export const useAuth = () => {
 
   const linkGoogle = useMutation({
     mutationFn: (data: { googleId: string; googleEmail: string }) => authApi.linkGoogle(data),
-    onSuccess: (response:any) => {
-      dispatch(updateUser(response.data.user));
+    onSuccess: (response) => {
+      if (response.data?.user) dispatch(updateUser(response.data.user));
       queryClient.invalidateQueries({ queryKey: ['googleAuthStatus'] });
       toast.success('Google account linked successfully');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to link Google account');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to link Google account'));
     }
   });
 
   const unlinkGoogle = useMutation({
     mutationFn: () => authApi.unlinkGoogle(),
-    onSuccess: (response:any) => {
-      dispatch(updateUser(response.data.user));
+    onSuccess: (response) => {
+      if (response.data?.user) dispatch(updateUser(response.data.user));
       queryClient.invalidateQueries({ queryKey: ['googleAuthStatus'] });
       toast.success('Google account unlinked successfully');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to unlink Google account');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to unlink Google account'));
     }
   });
 
@@ -135,8 +136,8 @@ export const useAuth = () => {
       queryClient.invalidateQueries({ queryKey: ['activeSessions'] });
       toast.success('Session revoked successfully');
     },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to revoke session');
+    onError: (error) => {
+      toast.error(apiErrorMessage(error, 'Failed to revoke session'));
     }
   });
 
