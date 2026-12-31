@@ -1,3 +1,4 @@
+import Library from './pages/Library';
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -42,6 +43,7 @@ const AppContent: React.FC = () => {
   
           <Route path="/" element={<Layout />}>
             <Route index element={<JobBoard />} />
+            <Route path="/library" element={<ProtectedRoute><Library /></ProtectedRoute>} />
             <Route path="/operations" element={<AdminRoute><Operations /></AdminRoute>} />
             
 
