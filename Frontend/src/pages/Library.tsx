@@ -250,6 +250,7 @@ export default function Library() {
           </form>
           {kind !== 'profile' && (
             <section>
+              {kind === 'skill' && <ImportSkills owner={user?.id} />}
               <div className="flex gap-2">
                 <input
                   aria-label="Search library"
@@ -371,5 +372,87 @@ export default function Library() {
         </div>
       </div>
     </main>
+  );
+}
+
+function ImportSkills({ owner }: { owner?: string }) {
+  const client = useQueryClient();
+  const [text, setText] = useState('');
+  const [role, setRole] = useState('');
+  const resumes = useQuery({
+    queryKey: ['skill-import', owner],
+    queryFn: async () =>
+      (
+        await api.get<
+          Array<{
+            title: string;
+            versionId: string;
+            skills: string;
+            targetRole: string;
+          }>
+        >('/resumes')
+      ).data,
+  });
+  const names = text
+    .split(/[,;\n•]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const upload = useMutation({
+    mutationFn: () =>
+      api.post('/library/skills/import', { names, group: role }),
+    onSuccess: ({ data }) => {
+      toast.success('Added ' + data.added + ' skills');
+      setText('');
+      client.invalidateQueries({ queryKey: ['library', owner] });
+    },
+  });
+  return (
+    <details className="bg-white p-4 rounded-lg my-4">
+      <summary className="cursor-pointer font-medium">
+        Import skills from a resume
+      </summary>
+      <select
+        aria-label="Choose resume"
+        className={input}
+        defaultValue=""
+        onChange={(e) => {
+          const selected = resumes.data?.find(
+            (r) => r.versionId === e.target.value,
+          );
+          setText(selected?.skills || '');
+          setRole(selected?.targetRole || '');
+        }}
+      >
+        <option value="">Choose a resume or paste skills</option>
+        {resumes.data?.map((r) => (
+          <option key={r.versionId} value={r.versionId}>
+            {r.title}
+          </option>
+        ))}
+      </select>
+      <input
+        aria-label="Import role"
+        className={input}
+        placeholder="Role group"
+        maxLength={300}
+        value={role}
+        onChange={(e) => setRole(e.target.value)}
+      />
+      <textarea
+        aria-label="Review skills"
+        className={input}
+        rows={4}
+        placeholder="Review up to 100 skills, separated by commas or lines"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button
+        className={button}
+        disabled={!names.length || names.length > 100 || upload.isPending}
+        onClick={() => upload.mutate()}
+      >
+        Import {names.length} skills
+      </button>
+    </details>
   );
 }

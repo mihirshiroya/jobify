@@ -105,4 +105,45 @@ router.delete('/:id', (req, res) => {
     .run(req.user.id, req.params.id, Number(req.query.revision));
   res.sendStatus(result.changes ? 204 : 409);
 });
+
+router.post('/skills/import', (req, res) => {
+  const { names, group = '' } = req.body || {};
+  if (
+    !Array.isArray(names) ||
+    !names.length ||
+    names.length > 100 ||
+    typeof group !== 'string' ||
+    group.length > 300
+  )
+    return res.sendStatus(400);
+  const rows = names.map((name) => validate({ kind: 'skill', name, group }));
+  if (rows.some((row) => !row)) return res.sendStatus(400);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const known = new Set(
+      db
+        .prepare("SELECT payload FROM entries WHERE owner=? AND kind='skill'")
+        .all(req.user.id)
+        .map(({ payload }) => JSON.parse(payload))
+        .filter((skill) => skill.group === group.trim())
+        .map((skill) => skill.name.toLowerCase()),
+    );
+    const add = db.prepare(
+      "INSERT INTO entries(owner,id,kind,payload) VALUES(?,?,'skill',?)",
+    );
+    let added = 0;
+    for (const row of rows) {
+      const key = JSON.parse(row).name.toLowerCase();
+      if (known.has(key)) continue;
+      known.add(key);
+      add.run(req.user.id, randomUUID(), row);
+      added++;
+    }
+    db.exec('COMMIT');
+    res.json({ added });
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+});
 module.exports = router;
