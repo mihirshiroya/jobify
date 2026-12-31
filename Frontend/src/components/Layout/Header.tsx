@@ -16,6 +16,8 @@ export default function Header() {
         <div className="flex items-center gap-3 text-sm sm:gap-6 overflow-x-auto whitespace-nowrap">
           {isAuthenticated ? (
             <>
+              <Link to="/resumes">Resumes</Link>
+              <Link to="/applications">Applications</Link>
               <Link to="/library">Library</Link>
               <Link to="/profile">Profile</Link>
               {user?.role === 'ADMIN' && (

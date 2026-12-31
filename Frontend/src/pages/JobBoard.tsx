@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -25,6 +25,16 @@ type Job = {
   posted_date: string | null;
   platform: string;
   detail_json: string | null;
+  apply_url?: string;
+  work_mode?: string;
+  employment_type?: string;
+  salary_min?: number;
+  salary_max?: number;
+  salary_currency?: string;
+  seniority?: string;
+  description_text?: string;
+  skills_json?: string;
+  department?: string;
 };
 type Feed = {
   jobs: Job[];
@@ -40,20 +50,69 @@ type Change = {
   url: string;
 };
 
+function jobDetails(job: Job) {
+  let description = job.description_text || '';
+  let skills: string[] = [];
+  try {
+    if (!description && job.detail_json)
+      description = String(JSON.parse(job.detail_json)?.description_text || '');
+    const parsed = JSON.parse(job.skills_json || '[]');
+    if (Array.isArray(parsed))
+      skills = parsed.filter((x) => typeof x === 'string');
+  } catch {
+    /* Ignore malformed legacy snapshots. */
+  }
+  return { description, skills };
+}
+const advancedFields = {
+  location: 'Location',
+  employmentType: 'Employment type',
+  experience: 'Experience',
+  skill: 'Skill',
+  minSalary: 'Minimum salary',
+  since: 'Posted since',
+};
 export default function JobBoard() {
   const { isAuthenticated, user } = useAuth();
+  const client = useQueryClient();
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const applicationsKey = ['applications', user?.id];
+  const tracked = useQuery({
+    queryKey: applicationsKey,
+    enabled: isAuthenticated,
+    queryFn: async () =>
+      (await api.get<{ url: string; status: string }[]>('/applications')).data,
+  });
+  const save = useMutation({
+    mutationFn: async (job: Job) =>
+      api.post('/applications', {
+        company: job.company_name,
+        title: job.title,
+        url: job.url,
+        platform: job.platform,
+        description: jobDetails(job).description.slice(0, 200000),
+        location: job.location_raw || '',
+        status: 'Saved',
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: applicationsKey }),
+  });
   const [tab, setTab] = useState('Openings');
   const [term, setTerm] = useState('');
   const [company, setCompany] = useState('');
   const [page, setPage] = useState(0);
   const feed = useQuery({
-    queryKey: ['feed', term, company, page],
+    queryKey: ['feed', term, company, page, filters],
     refetchInterval: 60000,
     queryFn: async ({ signal }) =>
-      (await api.get<Feed>('/tracker/feed', { params: { q: term, company, page }, signal })).data,
+      (
+        await api.get<Feed>('/tracker/feed', {
+          params: { q: term, company, page, ...filters },
+          signal,
+        })
+      ).data,
   });
   const changes = useQuery({
-    queryKey: ['changes'],
+    queryKey: ['changes', user?.id],
     enabled: isAuthenticated && tab === 'Activity',
     queryFn: async () => (await api.get<Change[]>('/tracker/events')).data,
   });
@@ -87,7 +146,11 @@ export default function JobBoard() {
           <div className="results">
             <div className="board-tabs">
               {['Openings', 'Activity'].map((t) => (
-                <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+                <button
+                  key={t}
+                  aria-pressed={tab === t}
+                  onClick={() => setTab(t)}
+                >
                   {t}
                 </button>
               ))}
@@ -130,6 +193,85 @@ export default function JobBoard() {
                     </select>
                   </label>
                 </div>
+                <details className="my-4">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    More filters & sorting{' '}
+                    {Object.values(filters).filter(Boolean).length > 0
+                      ? '· Active'
+                      : ''}
+                  </summary>
+                  <form
+                    className="filters mt-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const values: Record<string, string> = {};
+                      new FormData(e.currentTarget).forEach((v, k) => {
+                        if (v) values[k] = String(v);
+                      });
+                      setFilters(values);
+                      setPage(0);
+                    }}
+                    onReset={() => {
+                      setFilters({});
+                      setTerm('');
+                      setCompany('');
+                      setPage(0);
+                    }}
+                  >
+                    <label>
+                      Source
+                      <select name="platform">
+                        <option value="">All</option>
+                        {['Workday', 'Greenhouse', 'Lever', 'LinkedIn'].map(
+                          (s) => (
+                            <option key={s}>{s}</option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      Work mode
+                      <select name="workMode">
+                        <option value="">All</option>
+                        {['Remote', 'Hybrid', 'Onsite'].map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </label>
+                    {Object.entries(advancedFields).map(([name, label]) => (
+                      <label key={name}>
+                        {label}
+                        <input
+                          className="w-32"
+                          name={name}
+                          type={
+                            name === 'since'
+                              ? 'date'
+                              : name === 'minSalary'
+                                ? 'number'
+                                : 'text'
+                          }
+                          min={name === 'minSalary' ? 0 : undefined}
+                        />
+                      </label>
+                    ))}
+                    <label>
+                      Sort
+                      <select name="sort">
+                        <option value="">Most recent</option>
+                        <option value="relevance">Relevance</option>
+                        <option value="salary">Salary</option>
+                        <option value="company">Company</option>
+                      </select>
+                    </label>
+                    <button className="rounded bg-primary-800 px-4 py-2 text-sm text-white">
+                      Apply filters
+                    </button>
+                    <button className="px-2 text-sm underline" type="reset">
+                      Clear all
+                    </button>
+                  </form>
+                </details>
                 {feed.isError ? (
                   <div className="board-state">
                     <h3>Openings couldn’t load</h3>
@@ -140,37 +282,99 @@ export default function JobBoard() {
                     Loading openings…
                   </div>
                 ) : data?.jobs.length ? (
-                  data.jobs.map((j) => (
-                    <article key={j.id} className="job-row">
-                      <div>
-                        <small>{j.company_name}</small>
-                        <h3>
-                          <a href={j.url} target="_blank" rel="noreferrer">
-                            {j.title} ↗
-                          </a>
-                        </h3>
-                        <p>
-                          <MapPin size={14} />
-                          {j.location_raw || 'Location unavailable'} · {j.platform}
-                          {j.posted_date && ' · ' + j.posted_date}
-                        </p>
-                        {j.detail_json && (
-                          <details>
-                            <summary>Job details</summary>
-                            <p>{JSON.parse(j.detail_json).description_text}</p>
-                          </details>
-                        )}
-                      </div>
-                    </article>
-                  ))
+                  data.jobs.map((j) => {
+                    const { description, skills } = jobDetails(j);
+                    const existing = tracked.data?.find((x) => x.url === j.url);
+                    const salary = [j.salary_min, j.salary_max]
+                      .filter((n) => n != null)
+                      .join(' – ');
+                    return (
+                      <article key={j.id} className="job-row">
+                        <div>
+                          <small>{j.company_name}</small>
+                          <h3>
+                            <a href={j.url} target="_blank" rel="noreferrer">
+                              {j.title} ↗
+                            </a>
+                          </h3>
+                          <p>
+                            <MapPin size={14} />
+                            {j.location_raw || 'Location unavailable'} ·{' '}
+                            {j.platform}
+                            {j.posted_date && ' · ' + j.posted_date}
+                          </p>
+                          <p>
+                            {[
+                              j.work_mode,
+                              j.employment_type,
+                              j.seniority,
+                              j.department,
+                              salary &&
+                                [j.salary_currency, salary]
+                                  .filter(Boolean)
+                                  .join(' '),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                          <div className="mt-3 flex gap-5 text-sm font-semibold">
+                            {!isAuthenticated ? (
+                              <Link to="/login">Sign in to save</Link>
+                            ) : existing ? (
+                              <Link
+                                to={
+                                  existing.status === 'Saved'
+                                    ? '/applications?view=saved'
+                                    : '/applications'
+                                }
+                              >
+                                {existing.status} ↗
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={save.isPending}
+                                onClick={() => save.mutate(j)}
+                              >
+                                + Save job
+                              </button>
+                            )}
+                            {j.apply_url &&
+                              /^https?:\/\//i.test(j.apply_url) && (
+                                <a
+                                  href={j.apply_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Apply on site ↗
+                                </a>
+                              )}
+                          </div>
+                          {(description || skills.length > 0) && (
+                            <details>
+                              <summary>Job details</summary>
+                              {skills.length > 0 && (
+                                <p>Skills: {skills.join(', ')}</p>
+                              )}
+                              <p className="whitespace-pre-line wrap-anywhere">
+                                {description}
+                              </p>
+                            </details>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })
                 ) : (
                   <div className="board-state">
                     <BriefcaseBusiness />
                     <h3>
-                      {term || company ? 'No matching openings' : 'Awaiting the first openings'}
+                      {term || company || Object.keys(filters).length
+                        ? 'No matching openings'
+                        : 'Awaiting the first openings'}
                     </h3>
                     <p>
-                      {term || company
+                      {term || company || Object.keys(filters).length
                         ? 'Try another role, location, or company.'
                         : 'Matched jobs appear here after collection.'}
                     </p>
@@ -201,7 +405,9 @@ export default function JobBoard() {
                     <Link to="/login">Sign in to view activity ↗</Link>
                   </div>
                 ) : changes.isError ? (
-                  <button onClick={() => changes.refetch()}>Retry activity</button>
+                  <button onClick={() => changes.refetch()}>
+                    Retry activity
+                  </button>
                 ) : changes.isPending ? (
                   <p>Loading activity…</p>
                 ) : changes.data?.length ? (
@@ -243,12 +449,14 @@ export default function JobBoard() {
             ))}
             <dl>
               <dt>Source</dt>
-              <dd>Workday</dd>
+              <dd>Workday · Greenhouse · Lever · LinkedIn</dd>
               <dt>Last completed run</dt>
               <dd>{data?.lastRun ? data.lastRun + ' UTC' : '—'}</dd>
             </dl>
             <RefreshJobs admin={user?.role === 'ADMIN'} />
-            {user?.role === 'ADMIN' && <Link to="/operations">Manage collection ↗</Link>}
+            {user?.role === 'ADMIN' && (
+              <Link to="/operations">Manage collection ↗</Link>
+            )}
           </aside>
         </section>
       </div>
