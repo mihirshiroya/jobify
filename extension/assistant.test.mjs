@@ -41,3 +41,19 @@ test('scan and fill omit hidden, credential, populated and changed fields, never
   assert.equal(elements[0].value, 'typed by user');
   assert.equal(elements[1].value, 'reviewed');
 });
+
+test('provider-specific field hints are scoped to matching sites and respect labels',()=>{
+ const el={type:'text',getClientRects:()=>[1],closest:()=>null,getAttribute:()=>null};
+ globalThis.getComputedStyle=()=>({opacity:1});
+ function label(hostname,name,autocomplete=''){
+   globalThis.document={location:{hostname},querySelector:()=>null,querySelectorAll:()=>[{...el,name,autocomplete}]};
+   return careerPage('scan').fields[0].label;
+ }
+ assert.equal(label('careers.wd5.myworkdayjobs.com','legalNameSection_firstName'),'First name');
+ assert.equal(label('boards.greenhouse.io','job_application[last_name]'),'last_name');
+ assert.equal(label('jobs.lever.co','urls[LinkedIn]'),'LinkedIn');
+ assert.equal(label('other.example','urls[LinkedIn]'),'urls[LinkedIn]');
+ assert.equal(label('other.example','fname','given-name'),'First name');
+ el.labels=[{innerText:'Recruiter name'}];
+ assert.equal(label('jobs.lever.co','name'),'Recruiter name');
+});

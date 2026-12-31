@@ -31,6 +31,28 @@ export function profileValue(label, profile, skills) {
 export function careerPage(action, updates = []) {
   const elements = Array.from(document.querySelectorAll('input,textarea'));
   const fields = [];
+  // Keep the injected function self-contained. Explicit visible labels take priority.
+  const host = document.location?.hostname || '';
+  const on = domain => host === domain || host.endsWith('.' + domain);
+  function fallback(element) {
+    const hints = { 'given-name':'First name', 'family-name':'Last name', name:'Full name',
+      'email':'Email', 'tel':'Phone', 'organization-title':'Current title' };
+    const hint=element.autocomplete?.split(' ').at(-1);
+    if (Object.hasOwn(hints,hint)) return hints[hint];
+    const key = element.name || element.id || '';
+    if (on('myworkdayjobs.com') || on('myworkdaysite.com')) {
+      const id = element.getAttribute('data-automation-id') || key;
+      const names = { legalNameSection_firstName:'First name', legalNameSection_lastName:'Last name',
+        emailAddress:'Email', phoneNumber:'Phone' };
+      if (Object.hasOwn(names,id)) return names[id];
+    }
+    if (on('greenhouse.io')) return key.replace(/^job_application\[([a-z_]+)\]$/, '$1');
+    if (on('lever.co')) {
+      const names = {name:'Full name','urls[LinkedIn]':'LinkedIn','urls[GitHub]':'GitHub','urls[Portfolio]':'Portfolio'};
+      if (Object.hasOwn(names,key)) return names[key];
+    }
+    return key;
+  }
   let count = 0;
   elements.forEach((element, index) => {
     if (!['text','email','url','tel','number','textarea','file'].includes(element.type) ||
@@ -40,7 +62,7 @@ export function careerPage(action, updates = []) {
         Number(getComputedStyle(element).opacity) === 0 ||
         /password|one-time-code|cc-/.test(element.autocomplete)) return;
     const label = (element.labels?.[0]?.innerText || element.getAttribute('aria-label') ||
-      element.placeholder || element.name || element.id || '').trim().slice(0,100);
+      element.placeholder || fallback(element) || '').trim().slice(0,100);
     if (!label) return;
     const type = element.type;
     if (type === 'file' && !/résumé|resume|\bcv\b/i.test(label)) return;
