@@ -15,7 +15,7 @@ if (Number.isNaN(date.getTime()) || date.toISOString().slice(0,10) !== captured 
 const cutoff = postedDate('Posted 2 Days Ago', new Date());
 const db = open();
 try {
-  const target = db.prepare(targetQuery + ' WHERE t.keywords=?').get(key);
+  const target = db.prepare(targetQuery + " WHERE p.code='workday' AND t.keywords=?").get(key);
   const run = db.prepare('INSERT INTO scrape_runs(target_id,request_url) VALUES(?,?)').run(target.id,'offline import').lastInsertRowid;
   try {
     for (const [page,file] of files.entries()) {

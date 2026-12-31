@@ -6,33 +6,16 @@ const db = open();
 const worker = createWorker(db);
 const router = express.Router();
 const admin = [authenticate, authorize('ADMIN')];
-router.get('/feed', (req, res) => {
-  const term = String(req.query.q || '')
-    .trim()
-    .slice(0, 160);
-  const company = Number(req.query.company) || 0;
-  const page = Math.max(0, Math.floor(Number(req.query.page) || 0));
-  const where =
-    " WHERE (?=0 OR company_id=?) AND instr(lower(title||char(32)||company_name||char(32)||coalesce(location_raw,'')),lower(?))>0";
-  const args = [company, company, term];
-  const jobs = db
-    .prepare(
-      'SELECT id,title,company_name,url,location_raw,posted_date,first_seen_at,platform,badge,detail_json FROM v_active_matched_jobs' +
-        where +
-        ' ORDER BY first_seen_at DESC,id DESC LIMIT 20 OFFSET ?',
-    )
-    .all(...args, page * 20);
-  res.json({
-    jobs,
-    total: db.prepare('SELECT count(*) n FROM v_active_matched_jobs' + where).get(...args).n,
-    companies: db
-      .prepare(
-        'SELECT DISTINCT c.id,c.name FROM companies c JOIN search_targets t ON t.company_id=c.id JOIN platforms p ON p.id=t.platform_id WHERE t.is_active=1 AND p.code=\'workday\' ORDER BY c.name',
-      )
-      .all(),
-    lastRun: db.prepare("SELECT max(finished_at) at FROM scrape_runs WHERE status='success' AND target_id IN (SELECT t.id FROM search_targets t JOIN platforms p ON p.id=t.platform_id WHERE p.code='workday')").get()
-      .at,
-  });
+const { feed, jobById } = require('../tracker/discovery');
+const { addBoard } = require('../tracker/adapters');
+router.get('/feed', (req, res) => res.json(feed(db, req.query)));
+router.get('/jobs/:id', (req, res) => {
+  const job = jobById(db, Number(req.params.id));
+  if (!job) return res.sendStatus(404);
+  res.json(job);
+});
+router.post('/targets', ...admin, (req, res) => {
+  res.status(201).json({ id: addBoard(db, req.body) });
 });
 router.get('/events', authenticate, (req, res) =>
   res.json(
@@ -49,12 +32,12 @@ router.get('/operations', ...admin, (req, res) =>
     targets: db.prepare(targetQuery + ' ORDER BY c.name').all(),
     runs: db
       .prepare(
-        'SELECT r.*,c.name company_name FROM scrape_runs r JOIN search_targets t ON t.id=r.target_id JOIN companies c ON c.id=t.company_id JOIN platforms p ON p.id=t.platform_id WHERE p.code=\'workday\' ORDER BY r.id DESC LIMIT 50',
+        'SELECT r.*,p.name platform,c.name company_name FROM scrape_runs r JOIN search_targets t ON t.id=r.target_id JOIN companies c ON c.id=t.company_id JOIN platforms p ON p.id=t.platform_id WHERE p.code IN (\'workday\',\'lever\',\'greenhouse\') ORDER BY r.id DESC LIMIT 50',
       )
       .all(),
     review: db
       .prepare(
-        "SELECT DISTINCT j.id,j.listed_company_name,j.title,t.company_id,c.name company_name FROM jobs j JOIN job_sightings s ON s.job_id=j.id JOIN scrape_runs r ON r.id=s.run_id JOIN search_targets t ON t.id=r.target_id JOIN companies c ON c.id=t.company_id WHERE j.platform_id=(SELECT id FROM platforms WHERE code='workday') AND j.match_status='uncertain' LIMIT 100",
+        "SELECT DISTINCT j.id,j.listed_company_name,j.title,t.company_id,c.name company_name FROM jobs j JOIN job_sightings s ON s.job_id=j.id JOIN scrape_runs r ON r.id=s.run_id JOIN search_targets t ON t.id=r.target_id JOIN companies c ON c.id=t.company_id WHERE j.platform_id IN (SELECT id FROM platforms WHERE code IN ('workday','lever','greenhouse')) AND j.match_status='uncertain' LIMIT 100",
       )
       .all(),
   }),
@@ -62,7 +45,7 @@ router.get('/operations', ...admin, (req, res) =>
 router.post('/refresh', ...admin, (req, res) => res.status(202).json(worker.refreshAll()));
 router.get('/refresh/status', ...admin, (req, res) => {
   const ids = String(req.query.ids || '').split(',');
-  if (ids.length > 2 || ids.some(id => !/^\d+$/.test(id))) return res.sendStatus(400);
+  if (ids.length > 500 || ids.some(id => !/^\d+$/.test(id))) return res.sendStatus(400);
   const rows = db.prepare(
     "SELECT r.id,CASE WHEN r.status='running' AND NOT EXISTS (SELECT 1 FROM workday_leases l WHERE l.target_id=r.target_id AND l.expires>?) THEN 'interrupted' ELSE r.status END status,r.error_message,r.items_new FROM scrape_runs r WHERE r.id IN (" + ids.map(() => '?').join(',') + ')',
   ).all(Date.now(), ...ids.map(Number));
@@ -74,7 +57,7 @@ router.post('/targets/:id/run', ...admin, (req, res) =>
 router.patch('/targets/:id', ...admin, (req, res) => {
   if (typeof req.body.active !== 'boolean') return res.sendStatus(400);
   const result = db
-    .prepare("UPDATE search_targets SET is_active=? WHERE id=? AND platform_id=(SELECT id FROM platforms WHERE code='workday')")
+    .prepare("UPDATE search_targets SET is_active=? WHERE id=? AND platform_id IN (SELECT id FROM platforms WHERE code IN ('workday','lever','greenhouse'))")
     .run(Number(req.body.active), Number(req.params.id));
   res.sendStatus(result.changes ? 204 : 404);
 });

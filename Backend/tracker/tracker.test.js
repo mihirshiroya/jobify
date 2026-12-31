@@ -13,7 +13,7 @@ const posting = (id, postedOn) => ({
 test('manual refresh starts both feeds and reuses runs already in progress', async () => {
   const db = open(':memory:');
   try {
-    const worker = createWorker(db, {
+    const worker = createWorker(db, { collectionEnabled: true,
       wait: async () => {},
       fetchPage: async () => Response.json({ total: 0, jobPostings: [] }),
     });
@@ -45,7 +45,7 @@ test('India date boundary and conservative age filter', () => {
 test('fetches both scoped POST feeds, persists only eligible jobs, deduplicates and expires', async () => {
   const db = open(':memory:');
   const requests = [];
-  const worker = createWorker(db, {
+  const worker = createWorker(db, { collectionEnabled: true,
     wait: async () => {},
     fetchPage: async (url, init) => {
       const body = JSON.parse(init.body);
@@ -71,8 +71,10 @@ test('fetches both scoped POST feeds, persists only eligible jobs, deduplicates 
     assert.equal(db.prepare('SELECT count(*) n FROM job_sightings').get().n, 4);
     db.exec("UPDATE jobs SET posted_date=date('now','+330 minutes','-3 days')");
     expireJobs(db);
-    for (const table of ['jobs','job_sightings','job_events'])
-      assert.equal(db.prepare('SELECT count(*) n FROM '+table).get().n,0);
+    assert.equal(db.prepare('SELECT count(*) n FROM v_active_matched_jobs').get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM jobs WHERE lifecycle_status='expired'").get().n, 2);
+    assert.equal(db.prepare('SELECT count(*) n FROM job_sightings').get().n, 4);
+    assert.equal(db.prepare("SELECT count(*) n FROM job_events WHERE event_type='expired'").get().n, 2);
   } finally { db.close(); }
 });
 
@@ -80,7 +82,7 @@ test('rate limits pause only the affected Workday feed', async () => {
   const db = open(':memory:');
   try {
     const targets = db.prepare(targetQuery + ' ORDER BY t.id').all();
-    const worker = createWorker(db,{wait:async()=>{},fetchPage:async()=>new Response('',{status:429})});
+    const worker = createWorker(db,{collectionEnabled:true,wait:async()=>{},fetchPage:async()=>new Response('',{status:429})});
     worker.start(targets[0].id);
     await new Promise(resolve=>setImmediate(resolve));
     assert.throws(()=>worker.start(targets[0].id),/cooling down/);

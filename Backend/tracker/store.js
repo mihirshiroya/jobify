@@ -56,12 +56,27 @@ function open(filename = defaultDatabase()) {
   return db;
 }
 function expireJobs(db) {
-  const expired = "SELECT id FROM jobs WHERE platform_id=(SELECT id FROM platforms WHERE code='workday') AND posted_date < date('now','+330 minutes','-2 days')";
   transaction(db, () => {
-    db.exec('DELETE FROM job_events WHERE job_id IN (' + expired + ')');
-    db.exec('DELETE FROM job_sightings WHERE job_id IN (' + expired + ')');
-    db.exec('UPDATE jobs SET possible_duplicate_of=NULL WHERE possible_duplicate_of IN (' + expired + ')');
-    db.exec('DELETE FROM jobs WHERE id IN (' + expired + ')');
+    const expired = db.prepare("SELECT id FROM jobs WHERE lifecycle_status='active' AND platform_id=(SELECT id FROM platforms WHERE code='workday') AND posted_date < date('now','+330 minutes','-2 days')").all();
+    for (const job of expired) {
+      db.prepare("UPDATE jobs SET lifecycle_status='expired', closed_at=CURRENT_TIMESTAMP WHERE id=?").run(job.id);
+      event(db, job.id, null, 'expired');
+    }
+  });
+}
+
+// Reconcile only complete snapshots. A failed page must never close listings.
+function completeRun(db, target, run) {
+  transaction(db, () => {
+    const missing = db.prepare(`
+      SELECT id FROM jobs WHERE matched_target_id=? AND lifecycle_status='active'
+      AND NOT EXISTS (SELECT 1 FROM job_sightings WHERE job_id=jobs.id AND run_id=?)
+    `).all(target.id, run);
+    for (const job of missing) {
+      db.prepare("UPDATE jobs SET lifecycle_status='closed',closed_at=CURRENT_TIMESTAMP WHERE id=?").run(job.id);
+      event(db, job.id, run, 'closed');
+    }
+    db.prepare("UPDATE scrape_runs SET status='success',outcome=CASE WHEN items_matched>0 THEN 'has_matches' ELSE 'no_company_openings' END,finished_at=CURRENT_TIMESTAMP WHERE id=?").run(run);
   });
 }
 function transaction(db, fn) {
@@ -106,7 +121,7 @@ function tracked(row) {
   };
   for (const key of [
     'description_text',
-    'employment_type',
+    'employment_type', 'department', 'seniority', 'work_mode', 'skills', 'apply_url',
     'salary_min',
     'salary_max',
     'salary_period',
@@ -207,7 +222,7 @@ function recordPage(db, t, run, page, rows, itemsSeen = rows.length) {
               { match_status: status },
             );
           }
-          if (old.lifecycle_status === 'closed') {
+          if (old.lifecycle_status !== 'active') {
             db.prepare(
               "UPDATE jobs SET lifecycle_status='active',closed_at=NULL,detail_status='pending',detail_retry_at=0 WHERE id=?",
             ).run(id);
@@ -222,6 +237,9 @@ function recordPage(db, t, run, page, rows, itemsSeen = rows.length) {
           }
         }
       }
+      if (r.detail_json)
+        db.prepare("UPDATE jobs SET detail_json=?,detail_status='ready',raw_json=? WHERE id=?")
+          .run(r.detail_json, JSON.stringify(r.raw), id);
       const parts = (r.location_raw || '').split(',').map((part) => part.trim());
       if (parts.length === 3 && parts.every(Boolean))
         db.prepare('UPDATE jobs SET city=?,state=?,country=? WHERE id=?').run(...parts, id);
@@ -255,4 +273,4 @@ function recordPage(db, t, run, page, rows, itemsSeen = rows.length) {
     return counts;
   });
 }
-module.exports = { expireJobs, open, transaction, match, normalize, tracked, event, hash, recordPage };
+module.exports = { completeRun, expireJobs, open, transaction, match, normalize, tracked, event, hash, recordPage };

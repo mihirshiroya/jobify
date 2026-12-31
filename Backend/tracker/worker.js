@@ -1,22 +1,23 @@
 const { randomUUID } = require('node:crypto');
 const { setTimeout: sleep } = require('node:timers/promises');
-const { recordPage, expireJobs, transaction } = require('./store');
-const { sources, endpoint, payload, parsePage, limit } = require('./workday');
+const { completeRun, recordPage, expireJobs, transaction } = require('./store');
+const { registry } = require('./adapters');
 class Blocked extends Error {}
 const targetQuery =
-  'SELECT t.*,p.code,p.min_delay_seconds,p.blocked_until,c.name company_name FROM search_targets t JOIN platforms p ON p.id=t.platform_id JOIN companies c ON c.id=t.company_id AND p.code=\'workday\'';
-function createWorker(db, { fetchPage = fetch, wait = sleep } = {}) {
+  'SELECT t.*,p.code,p.min_delay_seconds,p.blocked_until,c.name company_name FROM search_targets t JOIN platforms p ON p.id=t.platform_id JOIN companies c ON c.id=t.company_id AND p.code IN (\'workday\',\'greenhouse\',\'lever\')';
+function createWorker(db, { fetchPage = fetch, wait = sleep, collectionEnabled = process.env.SCRAPING_ENABLED === 'true' } = {}) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS workday_leases(target_id INTEGER PRIMARY KEY,owner TEXT,expires INTEGER); CREATE TABLE IF NOT EXISTS workday_cooldowns(target_id INTEGER PRIMARY KEY,until_ms INTEGER)',
   );
-  const enabled = () => process.env.WORKDAY_COLLECTION_ENABLED !== 'false';
+  const enabled = (code) => collectionEnabled && (code !== 'workday' || process.env.WORKDAY_COLLECTION_ENABLED !== 'false');
   function start(id) {
     const t = db.prepare(targetQuery + ' WHERE t.id=? AND t.is_active=1').get(id);
-    if (!enabled() || !t || db.prepare('SELECT 1 FROM workday_cooldowns WHERE target_id=? AND until_ms>?').get(id,Date.now()))
+    if (!t || !enabled(t.code) || db.prepare('SELECT 1 FROM workday_cooldowns WHERE target_id=? AND until_ms>?').get(id,Date.now()))
       throw Object.assign(Error('Collection is paused, disabled, or cooling down'), {
         status: 409,
       });
-    const source = sources[t.keywords];
+    const { source: resolveSource, endpoint, payload, parsePage, limit } = registry[t.code];
+    const source = resolveSource(t);
     if (!source) throw Error('Unknown Workday feed');
     const owner = randomUUID();
     const run = transaction(db, () => {
@@ -42,41 +43,46 @@ function createWorker(db, { fetchPage = fetch, wait = sleep } = {}) {
           .run(Date.now() + 180000, id, owner);
         if (!lease.changes) throw Error('Collection lease expired');
         await wait((t.min_delay_seconds + Math.random()) * 1000 * 2 ** attempt);
-        const response = await fetchPage(endpoint(source), {
-          method: 'POST',
+        const response = await fetchPage(endpoint(source, offset), {
+          method: payload ? 'POST' : 'GET',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(payload(source, offset)),
+          body: payload ? JSON.stringify(payload(source, offset)) : undefined,
           redirect: 'error',
           signal: AbortSignal.timeout(30000),
         });
         statuses[response.status] = (statuses[response.status] || 0) + 1;
-        if ([401, 403, 429].includes(response.status)) throw new Blocked('Workday HTTP ' + response.status);
+        if ([401, 403, 429].includes(response.status)) throw new Blocked(t.code + ' HTTP ' + response.status);
         if (response.status >= 500 && attempt < 2) continue;
-        if (!response.ok) throw Error('Workday HTTP ' + response.status);
+        if (!response.ok) throw Error(t.code + ' HTTP ' + response.status);
         return response.json();
       }
     }
     async function collect() {
-      const seenOffsets = new Set();
+      const seenIds = new Set();
       let total;
-      for (let offset = 0; ; offset += limit) {
+      for (let page = 0; page < 1000; page++) {
+        const offset = page * (limit || 0);
         const data = await request(offset);
         const parsed = parsePage(source, data);
-        if (!offset) {
+        if (!offset && t.code !== 'lever') {
           total = parsed.total;
-          if (!Number.isSafeInteger(total) || total < 0) throw Error('Invalid Workday total');
+          if (!Number.isSafeInteger(total) || total < 0) throw Error('Invalid result total');
           db.prepare('UPDATE scrape_runs SET reported_total_results=? WHERE id=?').run(total, run);
         }
-        if (!parsed.count && offset < total) throw Error('Workday pagination ended before its reported total');
-        // Filtered pages can be empty even when later pages contain recent jobs.
-        const signature = JSON.stringify(data.jobPostings.map(job => job.externalPath));
-        if (parsed.count && seenOffsets.has(signature)) throw Error('Workday repeated a page');
-        seenOffsets.add(signature);
-        recordPage(db, t, run, offset / limit, parsed.records, parsed.count);
-        if (offset + parsed.count >= total || !parsed.count) break;
-        if (parsed.count !== limit) throw Error('Incomplete Workday result page');
+        for (const record of parsed.records) {
+          if (seenIds.has(record.external_job_id)) throw Error('Repeated posting in collection');
+          seenIds.add(record.external_job_id);
+        }
+        if (limit && parsed.count > limit) throw Error('Page exceeds limit');
+        recordPage(db, t, run, page, parsed.records, parsed.count);
+        if (total === undefined ? parsed.count < limit : offset + parsed.count === total) {
+          completeRun(db, t, run);
+          return;
+        }
+        if (!limit || parsed.count !== limit || offset + parsed.count > total)
+          throw Error('Incomplete result page');
       }
-      db.prepare("UPDATE scrape_runs SET status='success',outcome=CASE WHEN items_matched>0 THEN 'has_matches' ELSE 'no_company_openings' END,finished_at=CURRENT_TIMESTAMP WHERE id=?").run(run);
+      throw Error('Collection exceeded page limit');
     }
     collect()
       .catch((err) => {
@@ -114,7 +120,7 @@ function createWorker(db, { fetchPage = fetch, wait = sleep } = {}) {
   function refreshAll() {
     return db.prepare(targetQuery + ' ORDER BY t.id').all().map((target) => {
       const company = target.company_name;
-      if (!target.is_active || !enabled()) return { company, message: 'Collection paused' };
+      if (!target.is_active || !enabled(target.code)) return { company, message: 'Collection paused' };
       try {
         return { company, runId: start(target.id) };
       } catch (error) {
@@ -122,7 +128,7 @@ function createWorker(db, { fetchPage = fetch, wait = sleep } = {}) {
         const ongoing = db.prepare(
           "SELECT r.id FROM scrape_runs r JOIN workday_leases l ON l.target_id=r.target_id WHERE r.target_id=? AND r.status='running' AND l.expires>? ORDER BY r.id DESC LIMIT 1",
         ).get(target.id, Date.now());
-        return ongoing ? { company, runId: ongoing.id } : { company, message: 'Workday cooldown' };
+        return ongoing ? { company, runId: ongoing.id } : { company, message: 'Collection cooldown' };
       }
     });
   }

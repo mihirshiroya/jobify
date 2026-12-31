@@ -3,10 +3,11 @@ import api from '../api/config';
 import './board.css';
 type OperationsData = {
   enabled: boolean;
-  targets: { id: number; company_name: string; location_text: string; is_active: number }[];
+  targets: { id: number; code: string; keywords: string; company_name: string; location_text: string; is_active: number }[];
   runs: {
     id: number;
     company_name: string;
+    platform: string;
     status: string;
     outcome: string;
     items_new: number;
@@ -55,10 +56,25 @@ export default function Operations() {
           <>
             <h2>Company watchlist</h2>
             {!data.enabled && <p>Live collection is switched off on this server.</p>}
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              save.mutate({ path: '/targets', body: Object.fromEntries(new FormData(form)) },
+                { onSuccess: () => form.reset() });
+            }} className="flex flex-wrap gap-2 my-4">
+              <select name="platform" aria-label="Platform" className="border rounded p-2">
+                <option value="greenhouse">Greenhouse</option>
+                <option value="lever">Lever</option>
+              </select>
+              <input className="border rounded p-2" name="company" aria-label="Company name" placeholder="Company name" required maxLength={120} />
+              <input className="border rounded p-2" name="board" aria-label="Board token" placeholder="Board token, e.g. acme" required maxLength={100} pattern="[A-Za-z0-9_\-]+" />
+              <button disabled={save.isPending}>Add board</button>
+            </form>
+            {save.isError && <p role="alert">Could not save. Check the board token, duplicates or cooldowns.</p>}
             <ul>
               {data.targets.map((t) => (
                 <li key={t.id}>
-                  <strong>{t.company_name}</strong> · {t.location_text} ·{' '}
+                  <strong>{t.company_name}</strong> · {t.code} / {t.keywords} · {t.location_text} ·{' '}
                   {t.is_active ? 'Active' : 'Paused'}{' '}
                   <button
                     disabled={save.isPending}
@@ -86,7 +102,7 @@ export default function Operations() {
               <ul>
                 {data.runs.map((r) => (
                   <li key={r.id}>
-                    <strong>{r.company_name}</strong> · {r.status} · {r.started_at} UTC
+                    <strong>{r.company_name}</strong> · {r.platform} · {r.status} · {r.started_at} UTC
                     <p>
                       {r.items_seen} seen · {r.items_new} new ·{' '}
                       {r.error_message || r.outcome?.replaceAll('_', ' ')}
