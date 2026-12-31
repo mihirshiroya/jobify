@@ -21,7 +21,7 @@ router.get('/events', authenticate, (req, res) =>
   res.json(
     db
       .prepare(
-        'SELECT event_type,title,company_name,created_at,changed_fields,url FROM v_pending_events ORDER BY id DESC LIMIT 100',
+        'SELECT e.id,e.event_type,j.title,c.name company_name,e.created_at,e.changed_fields,j.url FROM job_events e JOIN jobs j ON j.id=e.job_id JOIN companies c ON c.id=j.company_id JOIN platforms p ON p.id=j.platform_id WHERE p.code IN (\'workday\',\'greenhouse\',\'lever\') ORDER BY e.id DESC LIMIT 100',
       )
       .all(),
   ),
