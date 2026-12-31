@@ -57,4 +57,27 @@ test('export and permanent deletion require verification and isolate all private
   const remaining = await request('bob', 'POST', 200, 'valid');
   assert.equal(remaining.resumeFiles[0].fileId, 'bob');
   assert.equal(remaining.library[0].owner, 'bob');
+
+  await t.test('legacy endpoint requires an administrator and cleans all associated data', async () => {
+    const controller = require('../controllers/userController');
+    async function remove(id, role, expected) {
+      const response = {
+        code: 200,
+        status(code) { this.code = code; return this; },
+        json(data) { assert.equal(data.success, expected === 200); },
+      };
+      await controller.deleteUser({ user: { id, role }, params: { id: 'bob' } }, response);
+      assert.equal(response.code, expected);
+    }
+    await remove('bob', 'USER', 403);
+    await remove('outsider', 'USER', 403);
+    await remove('bob', 'ADMIN', 400);
+    assert.deepEqual(removed, ['alice']);
+    await remove('administrator', 'ADMIN', 200);
+    assert.deepEqual(removed, ['alice', 'bob']);
+    for (const [db, tables] of [[apps, ['records','organizer_items','organizer_files','schedule']],
+      [library, ['entries']], [resumes, ['resumes','documents','versions']]]) {
+      for (const table of tables) assert.equal(db.prepare('SELECT count(*) n FROM ' + table).get().n, 0);
+    }
+  });
 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/config';
-import { useAppDispatch } from '../hooks/redux';
+import { useAppDispatch, useAppSelector } from '../hooks/redux';
 import { clearAuth } from '../store/slices/authSlice';
 
 export default function AccountData() {
@@ -10,6 +10,7 @@ export default function AccountData() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const dispatch = useAppDispatch();
+  const isAdmin = useAppSelector(state => state.auth.user?.role === 'ADMIN');
   const client = useQueryClient();
   const mode = useQuery({
     queryKey: ['account-verification'],
@@ -62,6 +63,7 @@ export default function AccountData() {
       <p>Export your profile, answers, skills, resumes, applications, timeline, schedule, contacts and documents as JSON. Files are included as Base64.</p>
       <button className={button + ' bg-teal-700'} disabled={!verification || busy} onClick={() => perform('export')}>Download my data</button>
     </section>
+    {isAdmin ? <p>Ask another administrator to change your role before deleting this account.</p> :
     <section className="border border-red-200 rounded-lg p-4 space-y-3">
       <h2 className="font-semibold text-lg text-red-800">Delete account permanently</h2>
       <p>This removes your private data and signs you out everywhere. Applications sent to employers are unaffected. Revoke any connected mail permissions with your provider.</p>
@@ -69,6 +71,6 @@ export default function AccountData() {
         <input className={input} autoComplete="off" value={confirmation} onChange={e => setConfirmation(e.target.value)} />
       </label>
       <button className={button + ' bg-red-700'} disabled={confirmation !== 'DELETE' || !verification || busy} onClick={() => perform('delete')}>Delete my account</button>
-    </section>
+    </section>}
   </main>;
 }

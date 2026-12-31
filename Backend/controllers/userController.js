@@ -203,7 +203,7 @@ class UserController {
       const { id } = req.params;
       const requestingUser = req.user;
 
-      if (requestingUser.id !== id && requestingUser.role !== 'ADMIN') {
+      if (requestingUser.role !== 'ADMIN') {
         return res.status(403).json({
           success: false,
           message: 'Access denied'
@@ -225,7 +225,7 @@ class UserController {
         });
       }
 
-      await prisma.user.delete({ where: { id } });
+      await require('../account').deleteAccount(id);
 
       res.json({
         success: true,

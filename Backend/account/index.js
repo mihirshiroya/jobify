@@ -95,15 +95,19 @@ async function verify(req, res, next) {
 router.post('/export', verify, (req, res) => {
   res.attachment('jobify-export.json').json(exportData(req.user));
 });
-router.delete('/', verify, async (req, res) => {
-  if (req.body.confirmation !== 'DELETE') return res.sendStatus(400);
-  const id = req.user.id;
+router.deleteAccount = async id => {
   const prisma = require('../config/database');
   await prisma.$transaction(async tx => {
     await tx.user.delete({ where: { id } });
     clearData(id);
   });
   require('../mail').dropConnections(id);
+  codes.delete(id);
+};
+router.delete('/', verify, async (req, res) => {
+  if (req.body.confirmation !== 'DELETE') return res.sendStatus(400);
+  if (req.user.role === 'ADMIN') return res.status(403).json({ message: 'Transfer admin privileges before deleting your account.' });
+  await router.deleteAccount(req.user.id);
   res.clearCookie('accessToken');
   res.clearCookie('refreshToken');
   res.sendStatus(204);
