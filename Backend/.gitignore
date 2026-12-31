@@ -27,3 +27,4 @@ requirements.txt
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite-journal

@@ -6,7 +6,7 @@ const cookieParser = require('cookie-parser');
 const passport = require('./config/passport');
 const prisma = require('./config/database');
 const AuthUtils = require('./utils/auth');
-const morgan = require('morgan');
+
 
 
 // Import routes
@@ -20,9 +20,11 @@ app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
     const ms = Date.now() - start;
-    console.log(
-      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`
-    );
+    // Route templates keep OAuth codes, search strings and private record IDs out of access logs.
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(), method: req.method,
+      route: req.route?.path || 'unmatched', status: res.statusCode, durationMs: ms
+    }));
   });
   next();
 });
@@ -61,6 +63,10 @@ app.use((req, res, next) => {
 });
 
 // Body parsing middleware
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
@@ -114,7 +120,7 @@ app.get('/', (req, res) => {
 
 // Global error handler
 app.use((error, req, res, next) => {
-  console.error('Global error handler:', error);
+  console.error('Request failed', error.name, error.status || 500);
 
   // Prisma errors
   if (error.code === 'P2002') {
@@ -174,8 +180,7 @@ app.use((error, req, res, next) => {
   // Default error response
   res.status(error.status || 500).json({
     success: false,
-    message: error.message || 'Internal server error',
-    ...(process.env.NODE_ENV === 'development' && { stack: error.stack })
+    message: error.status >= 400 && error.status < 500 ? error.message : 'Internal server error'
   });
 });
 

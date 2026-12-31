@@ -1,7 +1,9 @@
 const { DatabaseSync } = require('node:sqlite');
 const { randomUUID } = require('node:crypto');
 const router = require('express').Router();
-const db = new DatabaseSync(process.env.LIBRARY_DB || 'library.sqlite');
+const filename = process.env.LIBRARY_DB || require('node:path').join(__dirname, '../library.sqlite');
+const db = new DatabaseSync(filename);
+if (filename !== ':memory:') require('node:fs').chmodSync(filename, 0o600);
 db.exec(`PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS entries (
  owner TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
