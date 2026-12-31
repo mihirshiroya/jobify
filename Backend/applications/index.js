@@ -39,6 +39,12 @@ const timeline = db.prepare('SELECT * FROM events WHERE recordId=? ORDER BY sequ
 router.isVersionInUse = (owner, version) => !!db.prepare(
   'SELECT 1 FROM events WHERE actor=? AND resumeVersionId=? LIMIT 1').get(owner,version);
 
+router.use((req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
+router.get('/analytics', (req,res)=>{
+  const records=db.prepare('SELECT details FROM records WHERE owner=?').all(req.user.id).map(unpack);
+  const events=db.prepare('SELECT recordId,previousStatus,newStatus,timestamp FROM events JOIN records ON records.id=recordId WHERE owner=? ORDER BY sequence').all(req.user.id);
+  res.json(require('./analytics')(records,events));
+});
 router.get('/', (req,res) => {
   res.json(db.prepare('SELECT details FROM records WHERE owner=? ORDER BY updated DESC')
     .all(req.user.id).map(unpack));

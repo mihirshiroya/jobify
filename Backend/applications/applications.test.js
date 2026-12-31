@@ -22,6 +22,8 @@ test('saved jobs, conversion, ownership, submission and timeline', async t => {
   const job = {title:'Developer',company:'Company',url:'https://example.com/jobs/1',status:'Saved'};
   await request('POST','',400,{...job,url:'javascript:alert(1)'});
   const {id} = await request('POST','',201,job);
+  assert.equal((await request("GET","analytics",200)).summary.saved,1);
+  assert.equal((await request("GET","analytics",200,undefined,"B")).summary.saved,0);
   await request('POST','',409,job);
   await request('GET',id,404,undefined,'B');
   await request('DELETE',id,404,undefined,'B');
