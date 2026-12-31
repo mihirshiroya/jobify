@@ -20,6 +20,8 @@ export default function Header() {
               <Link to="/applications">Applications</Link>
               <Link to="/schedule">Schedule</Link>
               <Link to="/organizer">Organizer</Link>
+              <Link to="/mail">Mail</Link>
+              <Link to="/assistant">Assistant</Link>
               <Link to="/library">Library</Link>
               <Link to="/profile">Profile</Link>
               {user?.role === 'ADMIN' && (

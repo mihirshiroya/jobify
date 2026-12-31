@@ -88,6 +88,8 @@ app.use('/api/resumes', authenticate, require('./resumes'));
 app.use('/api/applications', authenticate, require('./applications'));
 app.use('/api/schedule', authenticate, require('./schedule'));
 app.use('/api/organizer', authenticate, require('./organizer'));
+app.use('/api/mail', authenticate, require('./mail'));
+app.use('/api/assistant', authenticate, require('./assistant'));
 
 // Welcome route
 app.get('/', (req, res) => {

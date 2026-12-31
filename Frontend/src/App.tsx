@@ -1,3 +1,5 @@
+import Assistant from './pages/Assistant';
+import Mail from './pages/Mail';
 import Organizer from './pages/Organizer';
 import Schedule from './pages/Schedule';
 import Applications from './pages/Applications';
@@ -47,6 +49,8 @@ const AppContent: React.FC = () => {
   
           <Route path="/" element={<Layout />}>
             <Route index element={<JobBoard />} />
+            <Route path="/assistant" element={<ProtectedRoute><Assistant /></ProtectedRoute>} />
+            <Route path="/mail" element={<ProtectedRoute><Mail /></ProtectedRoute>} />
             <Route path="/organizer" element={<ProtectedRoute><Organizer /></ProtectedRoute>} />
             <Route path="/schedule" element={<ProtectedRoute><Schedule /></ProtectedRoute>} />
             <Route path="/applications" element={<ProtectedRoute><Applications /></ProtectedRoute>} />
